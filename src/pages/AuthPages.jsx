@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { CakeSlice, Database } from 'lucide-react'
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient'
@@ -67,6 +67,7 @@ export function LoginPage() {
         <button className="btn btn-primary btn-block" disabled={busy || !isSupabaseConfigured}>
           {busy ? 'Logging in…' : 'Log in'}
         </button>
+        <p className="auth-footer"><Link to="/forgot-password">Forgot password?</Link></p>
       </form>
     </AuthShell>
   )
@@ -119,6 +120,92 @@ export function SignupPage() {
         </Field>
         <button className="btn btn-primary btn-block" disabled={busy || !isSupabaseConfigured}>
           {busy ? 'Creating account…' : 'Sign up'}
+        </button>
+      </form>
+    </AuthShell>
+  )
+}
+
+export function ForgotPasswordPage() {
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (busy) return
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setError('Please enter a valid email address.'); return }
+    setBusy(true); setError(''); setMessage('')
+    const { error: err } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/reset-password`,
+    })
+    setBusy(false)
+    if (err) setError(friendlyError(err))
+    else setMessage('Reset link sent! Check your email and click the link to set a new password.')
+  }
+
+  return (
+    <AuthShell title="Forgot password" subtitle="Enter your account email and we will send you a password reset link."
+      footer={<>Remembered it? <Link to="/login">Log in</Link></>}>
+      <form onSubmit={submit} className="auth-form">
+        {error && <div className="notice notice-error">{error}</div>}
+        {message && <div className="notice notice-success">{message}</div>}
+        <Field label="Email" required>
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@bakery.com" />
+        </Field>
+        <button className="btn btn-primary btn-block" disabled={busy || !isSupabaseConfigured}>
+          {busy ? 'Sending…' : 'Send reset link'}
+        </button>
+      </form>
+    </AuthShell>
+  )
+}
+
+export function ResetPasswordPage() {
+  const navigate = useNavigate()
+  const [password, setPassword] = useState('')
+  const [confirm, setConfirm] = useState('')
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => { if (data.session) setReady(true) })
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY' || session) setReady(true)
+    })
+    return () => sub.subscription.unsubscribe()
+  }, [])
+
+  const submit = async (e) => {
+    e.preventDefault()
+    if (busy) return
+    if (password.length < 6) { setError('Password must be at least 6 characters.'); return }
+    if (password !== confirm) { setError('Passwords do not match.'); return }
+    setBusy(true); setError(''); setMessage('')
+    const { error: err } = await supabase.auth.updateUser({ password })
+    setBusy(false)
+    if (err) setError(friendlyError(err))
+    else { setMessage('Password updated! Taking you to the dashboard…'); setTimeout(() => navigate('/'), 1200) }
+  }
+
+  return (
+    <AuthShell title="Set a new password" subtitle="Choose a new password for your account."
+      footer={<>Back to <Link to="/login">Log in</Link></>}>
+      <form onSubmit={submit} className="auth-form">
+        {error && <div className="notice notice-error">{error}</div>}
+        {message && <div className="notice notice-success">{message}</div>}
+        {!ready && <div className="notice notice-warn"><span>Open this page from the reset link in your email. If the link expired, request a new one from Forgot password.</span></div>}
+        <Field label="New password" required hint="At least 6 characters.">
+          <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Choose a new password" />
+        </Field>
+        <Field label="Confirm new password" required>
+          <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} placeholder="Repeat the new password" />
+        </Field>
+        <button className="btn btn-primary btn-block" disabled={busy || !ready || !isSupabaseConfigured}>
+          {busy ? 'Updating…' : 'Update password'}
         </button>
       </form>
     </AuthShell>
