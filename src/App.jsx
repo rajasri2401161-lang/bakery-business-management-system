@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import { Loading, Toaster } from './components/ui'
-import { LoginPage, SignupPage } from './pages/AuthPages'
+import { ForgotPasswordPage, LoginPage, ResetPasswordPage, SignupPage } from './pages/AuthPages'
 import Dashboard from './pages/Dashboard'
 import CalendarPage from './pages/CalendarPage'
 import OrdersPage from './pages/Orders'
@@ -29,6 +29,8 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route element={<ProtectedLayout />}>
             <Route index element={<Dashboard />} />
             <Route path="/calendar" element={<CalendarPage />} />
